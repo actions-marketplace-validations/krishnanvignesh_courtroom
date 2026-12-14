@@ -360,6 +360,17 @@ def test_setup_lock_unlock_cli_resolve_cmd_doctor_and_minimal_mcp(
 
 def test_action_yml_valid_and_defines_expected_interface() -> None:
     data = yaml.safe_load((REPO_ROOT / "action.yml").read_text(encoding="utf-8"))
+    assert len(data["description"]) <= 125
+    assert data["branding"]["color"] in {
+        "white",
+        "yellow",
+        "blue",
+        "green",
+        "orange",
+        "red",
+        "purple",
+        "gray-dark",
+    }
     assert data["runs"]["using"] == "composite"
     assert {"fail-on-smells", "fail-on-high", "post-comment", "base-ref", "docket", "github-token"} <= set(
         data["inputs"].keys()

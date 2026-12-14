@@ -1,8 +1,8 @@
 name: "Courtroom Anti-Cheat & Scope PR Check"
-description: "Deterministic $0.00 AI-agent guardrail scan for pull requests: catches .skip, @ts-ignore, # noqa, deleted assertions, secrets, syntax errors, and blast-radius leaks."
+description: "Deterministic $0.00 PR guardrail for AI coding agents: catches test skips, suppressions, secrets, syntax & scope leaks."
 branding:
   icon: "shield"
-  color: "amber"
+  color: "orange"
 
 inputs:
   fail-on-smells:
@@ -146,7 +146,7 @@ runs:
             lines.extend(f"- `[{s['severity']}]` {s['detail']}" for s in smells[:15])
             lines.append("")
 
-        lines.append("<sub>Checked in &lt;10ms ($0.00) by <a href=\"https://github.com/krishnanvignesh/courtroom\">Courtroom</a></sub>")
+        lines.append("<sub>Checked at $0.00 (pure Python stdlib) by <a href=\"https://github.com/krishnanvignesh/courtroom\">Courtroom</a></sub>")
         body = "\n".join(lines) + "\n"
         summary_path.write_text(body, encoding="utf-8")
 

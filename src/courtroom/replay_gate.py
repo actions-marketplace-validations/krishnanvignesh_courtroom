@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 from pathlib import Path
 from typing import Any
 
+from courtroom.guard_core import check_blast_radius_paths
 from courtroom.markdown_compiler import compile_plan_file
-from courtroom.paths import normalize_glob_pattern, normalize_rel_path
 
 
 def _parse_value(raw: str) -> Any:
@@ -97,20 +96,12 @@ def check_blast_radius(
     br = plan.get("blast_radius")
     if not br:
         return []
-    allowed = [normalize_glob_pattern(str(p)) for p in br.get("allowed_files", [])]
-    forbidden = [normalize_glob_pattern(str(p)) for p in br.get("forbidden_files", [])]
-
-    violations: list[str] = []
-    for raw_file in changed_files:
-        norm = normalize_rel_path(raw_file, repo_root=repo_root)
-        for fpat in forbidden:
-            if fnmatch.fnmatch(norm, fpat):
-                violations.append(f"Forbidden file touched: '{norm}' matches '{fpat}'")
-        if allowed and not any(fnmatch.fnmatch(norm, apat) for apat in allowed):
-            violations.append(
-                f"Unapproved file touched: '{norm}' outside allowed_files {allowed}"
-            )
-    return violations
+    return check_blast_radius_paths(
+        list(br.get("allowed_files", [])),
+        list(br.get("forbidden_files", [])),
+        changed_files,
+        repo_root=repo_root,
+    )
 
 
 def run_replay_gate(

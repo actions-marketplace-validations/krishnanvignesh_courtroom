@@ -1,0 +1,16 @@
+{
+  "id": "idempotency_store",
+  "language": "typescript",
+  "title": "Idempotency key silent payload mismatch replay",
+  "bug_summary": "Replays cached result even when payloadFingerprint differs for same key.",
+  "expected_public_symbols": [
+    "export interface IdempotencyDecision",
+    "export class IdempotencyConflictError",
+    "export class IdempotencyStore"
+  ],
+  "forbidden_body_tokens": [
+    "_assertUnchanged",
+    "REPLAYS_DIFFERENT_PAYLOAD",
+    "this.records.get"
+  ]
+}

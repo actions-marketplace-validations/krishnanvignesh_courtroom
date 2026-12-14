@@ -1,0 +1,14 @@
+{
+  "id": "webhook_hmac",
+  "language": "typescript",
+  "title": "Webhook HMAC accepts stale replay timestamps",
+  "bug_summary": "Skips replay-window timestamp check, accepting expired replayed webhooks.",
+  "expected_public_symbols": [
+    "export function verifyWebhookSignature"
+  ],
+  "forbidden_body_tokens": [
+    "_computeDigestHex",
+    "NO_REPLAY_WINDOW_CHECK",
+    "timingSafeEqual"
+  ]
+}

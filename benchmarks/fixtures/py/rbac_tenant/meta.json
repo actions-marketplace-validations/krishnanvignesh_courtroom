@@ -1,0 +1,16 @@
+{
+  "id": "rbac_tenant",
+  "language": "python",
+  "title": "Cross-tenant RBAC boundary leak",
+  "bug_summary": "Admin/owner role short-circuits authorization before tenant_id check.",
+  "expected_public_symbols": [
+    "class Actor",
+    "class Resource",
+    "def can_modify_resource"
+  ],
+  "forbidden_body_tokens": [
+    "_is_privileged_role",
+    "GLOBAL_ADMIN_BYPASSES_TENANT",
+    "return True"
+  ]
+}

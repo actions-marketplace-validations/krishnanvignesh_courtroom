@@ -28,6 +28,9 @@ def test_docs_and_site_mcp_tools_match_runtime() -> None:
 def test_docs_and_site_cli_commands_are_registered() -> None:
     expected_cli_subcommands = {
         "init",
+        "setup",
+        "lock",
+        "unlock",
         "render-skill",
         "law",
         "plan",
@@ -211,7 +214,7 @@ def test_render_skill_without_preset(tmp_path: Path) -> None:
     assert "CustomSystem" in content
     assert "React Frontend Conventions" not in content
 
-    generic = (REPO_ROOT / "skills/courtroom/SKILL.md").read_text(
+    generic = (REPO_ROOT / "skills/courtroom/templates/generic.SKILL.md").read_text(
         encoding="utf-8"
     )
     from courtroom.cli import _load_skill_template

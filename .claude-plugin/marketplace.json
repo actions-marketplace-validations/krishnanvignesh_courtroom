@@ -1,0 +1,34 @@
+{
+  "name": "courtroom",
+  "owner": {
+    "name": "Vignesh Anand Krishnan",
+    "url": "https://github.com/krishnanvignesh"
+  },
+  "metadata": {
+    "description": "Deterministic anti-cheat hooks, blast-radius locks, adversarial diff review, and AST-stripped blind spec testing for AI coding agents."
+  },
+  "plugins": [
+    {
+      "name": "courtroom",
+      "source": "./",
+      "version": "0.4.0",
+      "description": "Stop letting your coding agent grade its own homework. $0.00 Stop anti-cheat hooks, Bash bypass guard, scope locks, and blind interface-only testing.",
+      "category": "development",
+      "author": {
+        "name": "Vignesh Anand Krishnan",
+        "url": "https://github.com/krishnanvignesh"
+      },
+      "homepage": "https://krishnanvignesh.github.io/courtroom/",
+      "repository": "https://github.com/krishnanvignesh/courtroom",
+      "license": "MIT",
+      "keywords": [
+        "ai-harness",
+        "guardrails",
+        "anti-cheat",
+        "hooks",
+        "code-review",
+        "blind-testing"
+      ]
+    }
+  ]
+}

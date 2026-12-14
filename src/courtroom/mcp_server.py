@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -40,6 +41,7 @@ SERVER_INSTRUCTIONS = (
 
 _PROVIDER_ENUM = ["auto", "host", "mock", "anthropic", "openai", "openai_compat", "bedrock"]
 _JURY_BACKEND_ENUM = ["auto", "host", "llm", "jev", "mock"]
+MINIMAL_TOOL_NAMES = frozenset({"court_review_diff", "court_contract", "court_blind_test"})
 
 
 def _llm_params(default_budget: float = 5.0) -> dict[str, dict[str, Any]]:
@@ -1015,9 +1017,19 @@ def dispatch_tool(
     raise KeyError(f"Unknown MCP tool: '{name}'")
 
 
+def get_tools_for_profile(profile: str = "full") -> list[dict[str, Any]]:
+    """Return all 13 MCP tools ('full') or the lean 3-tool core ('minimal')."""
+    if profile == "minimal":
+        return [t for t in MCP_TOOLS if t["name"] in MINIMAL_TOOL_NAMES]
+    if profile == "full":
+        return MCP_TOOLS
+    raise ValueError(f"Unknown MCP profile '{profile}'. Expected 'full' or 'minimal'.")
+
+
 def handle_request(
     request: dict[str, Any],
     sampling_fn: Callable[[str, str, str], Any] | None = None,
+    profile: str = "full",
 ) -> dict[str, Any] | None:
     """Process a single JSON-RPC 2.0 MCP message and return response dict (or None for notifications)."""
     req_id = request.get("id")
@@ -1047,12 +1059,26 @@ def handle_request(
         return {
             "jsonrpc": "2.0",
             "id": req_id,
-            "result": {"tools": MCP_TOOLS},
+            "result": {"tools": get_tools_for_profile(profile)},
         }
 
     if method == "tools/call":
         tool_name = params.get("name", "")
         tool_args = params.get("arguments") or {}
+        if profile == "minimal" and tool_name not in MINIMAL_TOOL_NAMES:
+            return {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": f"Error: Tool '{tool_name}' is disabled under MCP profile='minimal'.",
+                        }
+                    ],
+                    "isError": True,
+                },
+            }
         try:
             output = dispatch_tool(tool_name, tool_args, sampling_fn=sampling_fn)
             result_payload: dict[str, Any] = {
@@ -1083,7 +1109,7 @@ def handle_request(
     }
 
 
-def serve_stdio() -> int:
+def serve_stdio(profile: str = "full") -> int:
     """Run line-delimited JSON-RPC MCP server on stdin/stdout with optional sampling support."""
     client_supports_sampling = False
     sampling_seq = 0
@@ -1136,6 +1162,7 @@ def serve_stdio() -> int:
         resp = handle_request(
             req,
             sampling_fn=(_stdio_sampling if client_supports_sampling else None),
+            profile=profile,
         )
         if resp is not None:
             sys.stdout.write(json.dumps(resp) + "\n")
@@ -1144,7 +1171,15 @@ def serve_stdio() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    return serve_stdio()
+    parser = argparse.ArgumentParser(description="Courtroom stdio JSON-RPC MCP server.")
+    parser.add_argument(
+        "--profile",
+        default="full",
+        choices=["full", "minimal"],
+        help="Expose all 13 tools ('full') or the 3-tool core ('minimal').",
+    )
+    args = parser.parse_args(argv)
+    return serve_stdio(profile=args.profile)
 
 
 if __name__ == "__main__":

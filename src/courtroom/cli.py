@@ -26,40 +26,15 @@ from courtroom import (
     report,
     review_diff,
     run_pipeline,
+    setup_cmd,
     show_title,
     show_trial,
 )
-
-
-def _find_repo_skills_dir() -> Path:
-    here = Path(__file__).resolve()
-    bundled = here.parent / "_skills"
-    if bundled.is_dir():
-        return bundled
-    for parent in here.parents:
-        candidate = parent / "skills" / "courtroom"
-        if candidate.is_dir():
-            return candidate
-    raise FileNotFoundError("Could not locate skills/courtroom directory.")
-
-
-def _load_skill_template(skills_dir: Path, preset: str | None = None) -> str:
-    if preset:
-        preset_tmpl = skills_dir / "templates" / f"{preset}.SKILL.md"
-        if preset_tmpl.is_file():
-            return preset_tmpl.read_text(encoding="utf-8")
-    return (skills_dir / "SKILL.md").read_text(encoding="utf-8")
-
-
-def render_skill_text(
-    template_text: str,
-    values: dict[str, str],
-) -> str:
-    """Substitute {{PLACEHOLDER}} keys in SKILL.md template."""
-    rendered = template_text
-    for key, val in values.items():
-        rendered = rendered.replace(f"{{{{{key}}}}}", val)
-    return rendered
+from courtroom.setup_cmd import (
+    _find_repo_skills_dir,
+    _load_skill_template,
+    render_skill_text,
+)
 
 
 def init_workspace(target_dir: str | Path, preset: str = "software-default") -> Path:
@@ -146,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # Subcommands delegating directly to module mains
     passthrough_cmds = (
+        "setup",
+        "lock",
+        "unlock",
         "law",
         "plan",
         "docket",
@@ -206,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     dispatch = {
+        "setup": setup_cmd.setup_main,
+        "lock": setup_cmd.lock_main,
+        "unlock": setup_cmd.unlock_main,
         "law": law.main,
         "plan": plan_court.main,
         "docket": docket.main,

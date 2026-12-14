@@ -1,0 +1,227 @@
+name: "Courtroom Anti-Cheat & Scope PR Check"
+description: "Deterministic $0.00 AI-agent guardrail scan for pull requests: catches .skip, @ts-ignore, # noqa, deleted assertions, secrets, syntax errors, and blast-radius leaks."
+branding:
+  icon: "shield"
+  color: "amber"
+
+inputs:
+  fail-on-smells:
+    description: "Fail the check when blocking smells, syntax errors, or blast-radius violations are detected."
+    required: false
+    default: "true"
+  fail-on-high:
+    description: "Also fail on high-severity smells (@ts-ignore, as any, # type: ignore, # noqa, removed assertions)."
+    required: false
+    default: "true"
+  post-comment:
+    description: "Upsert a summary comment on pull_request events."
+    required: false
+    default: "true"
+  base-ref:
+    description: "Optional base git ref override for diffing."
+    required: false
+    default: ""
+  docket:
+    description: "Optional path to an active docket.json for blast-radius checks."
+    required: false
+    default: ""
+  github-token:
+    description: "GitHub token used to post or update PR summary comments."
+    required: false
+    default: "${{ github.token }}"
+
+outputs:
+  verdict:
+    description: "Courtroom System-0 verdict (pass, warn, or block)."
+    value: ${{ steps.scan.outputs.verdict }}
+  smells-count:
+    description: "Count of detected diff smells."
+    value: ${{ steps.scan.outputs.smells_count }}
+  syntax-errors-count:
+    description: "Count of detected Python syntax errors."
+    value: ${{ steps.scan.outputs.syntax_errors_count }}
+  violations-count:
+    description: "Count of blast-radius violations."
+    value: ${{ steps.scan.outputs.violations_count }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run Courtroom System-0 PR Scan
+      id: scan
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+        INPUT_DOCKET: ${{ inputs.docket }}
+        INPUT_FAIL_ON_SMELLS: ${{ inputs.fail-on-smells }}
+        INPUT_FAIL_ON_HIGH: ${{ inputs.fail-on-high }}
+      run: |
+        set -euo pipefail
+        PY_BIN=$(command -v python3 || command -v python)
+        TMP_DIR="${RUNNER_TEMP:-/tmp}"
+        DIFF_FILE="${TMP_DIR}/courtroom-pr.diff"
+        OUT_JSON="${TMP_DIR}/courtroom-pr-result.json"
+        SUMMARY_MD="${TMP_DIR}/courtroom-summary.md"
+
+        if [ -n "$INPUT_BASE_REF" ]; then
+          git diff "${INPUT_BASE_REF}...HEAD" > "$DIFF_FILE" 2>/dev/null || git diff "${INPUT_BASE_REF}..HEAD" > "$DIFF_FILE" || true
+        elif [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ -n "${GITHUB_BASE_REF:-}" ]; then
+          git fetch --no-tags --depth=1 origin "${GITHUB_BASE_REF}" >/dev/null 2>&1 || true
+          git diff "origin/${GITHUB_BASE_REF}...HEAD" > "$DIFF_FILE" 2>/dev/null || git diff "origin/${GITHUB_BASE_REF}..HEAD" > "$DIFF_FILE" || true
+        elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+          git diff "HEAD~1..HEAD" > "$DIFF_FILE" || true
+        else
+          git diff > "$DIFF_FILE" || true
+        fi
+
+        DOCKET_ARGS=()
+        if [ -n "$INPUT_DOCKET" ]; then
+          DOCKET_ARGS=(--docket "$INPUT_DOCKET")
+        else
+          DOCKET_ARGS=(--no-docket)
+        fi
+
+        "$PY_BIN" "${ACTION_PATH}/hooks/courtroom_hook.py" \
+          --cli review-diff \
+          --repo-root . \
+          --diff-file "$DIFF_FILE" \
+          "${DOCKET_ARGS[@]}" \
+          --json > "$OUT_JSON" || true
+
+        "$PY_BIN" - "$OUT_JSON" "$SUMMARY_MD" <<'PYEOF'
+        import json
+        import os
+        import sys
+        from pathlib import Path
+
+        res = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        summary_path = Path(sys.argv[2])
+
+        verdict = str(res.get("verdict", "pass"))
+        smells = res.get("smells", []) or []
+        syntax_errors = res.get("syntax_errors", []) or []
+        violations = res.get("blast_radius_violations", []) or []
+        changed = res.get("changed_files", []) or []
+
+        fail_smells = os.environ.get("INPUT_FAIL_ON_SMELLS", "true").lower() == "true"
+        fail_high = os.environ.get("INPUT_FAIL_ON_HIGH", "true").lower() == "true"
+        has_high = any(s.get("severity") == "high" for s in smells)
+        should_fail = (fail_smells and verdict == "block") or (fail_high and has_high)
+
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write(f"verdict={verdict}\n")
+                fh.write(f"smells_count={len(smells)}\n")
+                fh.write(f"syntax_errors_count={len(syntax_errors)}\n")
+                fh.write(f"violations_count={len(violations)}\n")
+                fh.write(f"should_fail={'1' if should_fail else '0'}\n")
+
+        icon = "✅" if not should_fail else "❌"
+        status_label = "FAIL" if should_fail else ("WARN" if verdict == "warn" else "PASS")
+        lines = [
+            "<!-- courtroom-pr-check -->",
+            f"### {icon} Courtroom PR Check: **{status_label}**",
+            "",
+            "| Check | Result |",
+            "|---|---|",
+            f"| Files Scanned | `{len(changed)}` |",
+            f"| Blast Radius Violations | `{len(violations)}` |",
+            f"| Anti-Cheat Diff Smells | `{len(smells)}` |",
+            f"| Python Syntax Errors | `{len(syntax_errors)}` |",
+            "| Harness Cost | `$0.00` (Pure-Python System-0) |",
+            "",
+        ]
+        if violations:
+            lines.append("**Blast-Radius Violations:**")
+            lines.extend(f"- {v}" for v in violations[:10])
+            lines.append("")
+        if syntax_errors:
+            lines.append("**Python Syntax Errors:**")
+            lines.extend(f"- `{e['file']}` ({e['error']})" for e in syntax_errors[:10])
+            lines.append("")
+        if smells:
+            lines.append("**Detected Smells:**")
+            lines.extend(f"- `[{s['severity']}]` {s['detail']}" for s in smells[:15])
+            lines.append("")
+
+        lines.append("<sub>Checked in &lt;10ms ($0.00) by <a href=\"https://github.com/krishnanvignesh/courtroom\">Courtroom</a></sub>")
+        body = "\n".join(lines) + "\n"
+        summary_path.write_text(body, encoding="utf-8")
+
+        step_sum = os.environ.get("GITHUB_STEP_SUMMARY")
+        if step_sum:
+            with open(step_sum, "a", encoding="utf-8") as fh:
+                fh.write(body)
+        PYEOF
+
+    - name: Upsert Pull Request Summary Comment
+      if: inputs.post-comment == 'true' && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        GITHUB_API_URL: ${{ github.api_url }}
+      run: |
+        set -euo pipefail
+        PY_BIN=$(command -v python3 || command -v python)
+        TMP_DIR="${RUNNER_TEMP:-/tmp}"
+        SUMMARY_MD="${TMP_DIR}/courtroom-summary.md"
+        "$PY_BIN" - "$SUMMARY_MD" <<'PYEOF'
+        import json
+        import os
+        import sys
+        import urllib.error
+        import urllib.request
+        from pathlib import Path
+
+        token = os.environ.get("GH_TOKEN", "").strip()
+        repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+        event_path = os.environ.get("GITHUB_EVENT_PATH", "").strip()
+        api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/")
+        body = Path(sys.argv[1]).read_text(encoding="utf-8")
+
+        if not token or not repo or not event_path or not Path(event_path).is_file():
+            raise SystemExit(0)
+
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+        pr_num = (event.get("pull_request") or {}).get("number")
+        if not pr_num:
+            raise SystemExit(0)
+
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "agent-courtroom-action",
+        }
+        marker = "<!-- courtroom-pr-check -->"
+        list_url = f"{api_url}/repos/{repo}/issues/{pr_num}/comments?per_page=100"
+
+        def _req(url: str, method: str = "GET", payload: dict | None = None):
+            data = json.dumps(payload).encode("utf-8") if payload is not None else None
+            req = urllib.request.Request(url, data=data, method=method, headers=headers)
+            if payload is not None:
+                req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        try:
+            comments = _req(list_url)
+            existing_id = next(
+                (c["id"] for c in comments if isinstance(c, dict) and marker in str(c.get("body", ""))),
+                None,
+            )
+            if existing_id is not None:
+                _req(f"{api_url}/repos/{repo}/issues/comments/{existing_id}", method="PATCH", payload={"body": body})
+            else:
+                _req(f"{api_url}/repos/{repo}/issues/{pr_num}/comments", method="POST", payload={"body": body})
+        except (urllib.error.HTTPError, urllib.error.URLError, OSError) as exc:
+            print(f"Courtroom notice: skipping PR comment ({exc}).")
+        PYEOF
+
+    - name: Enforce Gate Result
+      if: steps.scan.outputs.should_fail == '1'
+      shell: bash
+      run: |
+        echo "Courtroom PR check failed (verdict=${{ steps.scan.outputs.verdict }}, smells=${{ steps.scan.outputs.smells_count }}, syntax=${{ steps.scan.outputs.syntax_errors_count }}, violations=${{ steps.scan.outputs.violations_count }})." >&2
+        exit 1

@@ -1,0 +1,15 @@
+{
+  "id": "cursor_pagination",
+  "language": "python",
+  "title": "Cursor tie-breaker timestamp collision",
+  "bug_summary": "Filters only on created_at > cursor_ts, dropping same-timestamp rows after page cut.",
+  "expected_public_symbols": [
+    "class ItemRow",
+    "def paginate_items"
+  ],
+  "forbidden_body_tokens": [
+    "_filter_by_timestamp_only",
+    "DROPS_EQUAL_TIMESTAMP_ROWS",
+    "r.created_at > last_ts"
+  ]
+}

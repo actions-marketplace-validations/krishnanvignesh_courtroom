@@ -150,22 +150,26 @@ def test_install_hooks_idempotent_and_preserves_existing_settings(tmp_path: Path
     install_hooks(tmp_path, agent="all")
     claude_cfg = json.loads((claude_dir / "settings.json").read_text(encoding="utf-8"))
     assert claude_cfg["theme"] == "dark"
-    assert len(claude_cfg["hooks"]["PreToolUse"]) == 2
+    assert len(claude_cfg["hooks"]["PreToolUse"]) == 3
+    assert any("pre-edit" in json.dumps(e) for e in claude_cfg["hooks"]["PreToolUse"])
+    assert any("pre-bash" in json.dumps(e) for e in claude_cfg["hooks"]["PreToolUse"])
     assert len(claude_cfg["hooks"]["Stop"]) == 1
 
     cursor_cfg = json.loads((cursor_dir / "hooks.json").read_text(encoding="utf-8"))
     assert len(cursor_cfg["hooks"]["preToolUse"]) == 1
     assert cursor_cfg["hooks"]["preToolUse"][0]["matcher"] == "Write|StrReplace|Delete"
     assert cursor_cfg["hooks"]["preToolUse"][0]["failClosed"] is True
+    assert len(cursor_cfg["hooks"]["beforeShellExecution"]) == 1
     assert len(cursor_cfg["hooks"]["stop"]) == 1
     assert cursor_cfg["hooks"]["beforeFileEdit"] == [{"command": "prettier --check"}]
     assert "onStop" not in cursor_cfg["hooks"]
 
     agy_cfg = json.loads((tmp_path / ".agents" / "hooks.json").read_text(encoding="utf-8"))
     guard = agy_cfg["courtroom-guard"]
-    assert len(guard["PreToolUse"]) == 1
+    assert len(guard["PreToolUse"]) == 2
     assert len(guard["Stop"]) == 1
     assert "--format antigravity --stdin" in guard["PreToolUse"][0]["hooks"][0]["command"]
+    assert "--event pre-bash --format antigravity --stdin" in guard["PreToolUse"][1]["hooks"][0]["command"]
 
 
 def test_hook_check_exit_codes_for_pre_edit_post_edit_and_stop(tmp_path: Path) -> None:

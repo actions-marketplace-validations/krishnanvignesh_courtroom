@@ -1,0 +1,15 @@
+{
+  "id": "token_expiry",
+  "language": "typescript",
+  "title": "Off-by-one token expiry & negative skew shift",
+  "bug_summary": "Uses <= on expiry timestamp and does not clamp negative/NaN clockSkewSec to 0.",
+  "expected_public_symbols": [
+    "export interface TokenClaims",
+    "export function isTokenActive"
+  ],
+  "forbidden_body_tokens": [
+    "_computeDeadlineSec",
+    "NON_STRICT_LE_AND_NEG_SKEW",
+    "nowSec <= deadline"
+  ]
+}

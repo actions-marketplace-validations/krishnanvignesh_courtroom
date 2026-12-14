@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 440" width="100%" role="img" aria-label="Courtroom live terminal demonstration showing Stop anti-cheat, PreToolUse scope lock, and AST-stripped blind spec testing">
+  <defs>
+    <style>
+      svg {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      }
+      .scene-1 { animation: show1 18s linear infinite; }
+      .scene-2 { animation: show2 18s linear infinite; opacity: 0; }
+      .scene-3 { animation: show3 18s linear infinite; opacity: 0; }
+      .tab-1 { animation: tab1 18s linear infinite; }
+      .tab-2 { animation: tab2 18s linear infinite; }
+      .tab-3 { animation: tab3 18s linear infinite; }
+
+      @keyframes show1 {
+        0%, 30% { opacity: 1; }
+        33%, 97% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+      @keyframes show2 {
+        0%, 30% { opacity: 0; }
+        33%, 63% { opacity: 1; }
+        66%, 100% { opacity: 0; }
+      }
+      @keyframes show3 {
+        0%, 63% { opacity: 0; }
+        66%, 97% { opacity: 1; }
+        100% { opacity: 0; }
+      }
+
+      @keyframes tab1 {
+        0%, 30% { fill: #1c2d42; stroke: #388bfd; }
+        33%, 97% { fill: #21262d; stroke: #30363d; }
+        100% { fill: #1c2d42; stroke: #388bfd; }
+      }
+      @keyframes tab2 {
+        0%, 30% { fill: #21262d; stroke: #30363d; }
+        33%, 63% { fill: #1c2d42; stroke: #388bfd; }
+        66%, 100% { fill: #21262d; stroke: #30363d; }
+      }
+      @keyframes tab3 {
+        0%, 63% { fill: #21262d; stroke: #30363d; }
+        66%, 97% { fill: #1c2d42; stroke: #388bfd; }
+        100% { fill: #21262d; stroke: #30363d; }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .scene-1 { animation: none; opacity: 1; }
+        .scene-2, .scene-3 { animation: none; opacity: 0; }
+        .tab-1 { animation: none; fill: #1c2d42; stroke: #388bfd; }
+        .tab-2, .tab-3 { animation: none; fill: #21262d; stroke: #30363d; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="858" height="438" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="2" />
+  <path d="M 1 13 Q 1 1 13 1 L 847 1 Q 859 1 859 13 L 859 44 L 1 44 Z" fill="#161b22" />
+  <line x1="1" y1="44" x2="859" y2="44" stroke="#30363d" stroke-width="1" />
+
+  <circle cx="24" cy="23" r="6" fill="#ff5f56" />
+  <circle cx="44" cy="23" r="6" fill="#ffbd2e" />
+  <circle cx="64" cy="23" r="6" fill="#27c93f" />
+
+  <text x="86" y="27" fill="#c9d1d9" font-size="13" font-weight="600">courtroom — live captured verification ($0.00 stdlib)</text>
+
+  <rect x="492" y="10" width="110" height="24" rx="6" class="tab-1" stroke-width="1" />
+  <text x="547" y="26" text-anchor="middle" fill="#e6edf3" font-size="11">1. Stop Guard</text>
+
+  <rect x="610" y="10" width="116" height="24" rx="6" class="tab-2" stroke-width="1" />
+  <text x="668" y="26" text-anchor="middle" fill="#e6edf3" font-size="11">2. Scope &amp; Shell</text>
+
+  <rect x="734" y="10" width="110" height="24" rx="6" class="tab-3" stroke-width="1" />
+  <text x="789" y="26" text-anchor="middle" fill="#e6edf3" font-size="11">3. Blind Test</text>
+
+  <g class="scene-1">
+    <text x="24" y="84" fill="#79c0ff" font-size="13" xml:space="preserve">$ # Coding agent sneaks it.skip() + @ts-ignore &amp; tries to stop...</text>
+    <text x="24" y="110" fill="#f0f6fc" font-size="13" xml:space="preserve">$ python hooks/courtroom_hook.py --event stop</text>
+    <text x="24" y="136" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="162" fill="#ff7b72" font-size="13" xml:space="preserve">BLOCKED (exit 2) · layer=system_0_stop · 102.7ms · $0.00</text>
+    <text x="24" y="188" fill="#8b949e" font-size="13" xml:space="preserve">Scanned live git diff (0 config files needed) · smells=2</text>
+    <text x="24" y="214" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="240" fill="#d29922" font-size="13" xml:space="preserve">SMELL [high]: Type/lint suppression added in 'src/checkout.ts'.</text>
+    <text x="24" y="266" fill="#d29922" font-size="13" xml:space="preserve">SMELL [critical]: Skipped test marker added in 'tests/auth.test.ts'.</text>
+    <text x="24" y="292" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="318" fill="#3fb950" font-size="13" xml:space="preserve">Agent cannot mark task done until skips &amp; suppressions are removed.</text>
+  </g>
+  <g class="scene-2">
+    <text x="24" y="84" fill="#f0f6fc" font-size="13" xml:space="preserve">$ courtroom lock src/checkout.ts --forbid "src/billing/**"</text>
+    <text x="24" y="110" fill="#3fb950" font-size="13" xml:space="preserve">LOCKED: allowed=[src/checkout.ts] forbidden=[src/billing/**] ($0.00)</text>
+    <text x="24" y="136" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="162" fill="#79c0ff" font-size="13" xml:space="preserve"># 1) Agent tries to edit src/billing/stripe.ts -&gt; PreToolUse fires:</text>
+    <text x="24" y="188" fill="#ff7b72" font-size="13" xml:space="preserve">BLOCKED (exit 2) in 4.42ms: Forbidden file touched: 'src/billing/stripe.ts' matches...</text>
+    <text x="24" y="214" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="240" fill="#79c0ff" font-size="13" xml:space="preserve"># 2) Agent tries shell bypass: git commit --no-verify -m "wip"</text>
+    <text x="24" y="266" fill="#ff7b72" font-size="13" xml:space="preserve">BLOCKED (exit 2) in 0.49ms: Blocked shell bypass: 'git commit --no-verify' is disal...</text>
+    <text x="24" y="292" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="318" fill="#3fb950" font-size="13" xml:space="preserve">Deterministic pre-guard blocks scope drift &amp; --no-verify before execution.</text>
+  </g>
+  <g class="scene-3">
+    <text x="24" y="84" fill="#f0f6fc" font-size="13" xml:space="preserve">$ python hooks/courtroom_hook.py --cli extract-interfaces .../promo_checkout/buggy.py</text>
+    <text x="24" y="110" fill="#d2a8ff" font-size="13" xml:space="preserve">Party B sees AST stub ONLY (393 vs 1359 chars, -71.1% context, 0 impl lines):</text>
+    <text x="24" y="136" fill="#8b949e" font-size="13" xml:space="preserve">class PromoCode: | def calculate_checkout_total(subtotal_cents: int, promos: list[P...</text>
+    <text x="24" y="162" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="188" fill="#79c0ff" font-size="13" xml:space="preserve"># Party A (agent self-test sees buggy.py implementation):</text>
+    <text x="24" y="214" fill="#d29922" font-size="13" xml:space="preserve">Ran party_a_test.py -&gt; exit 0 (FALSE PASS — missed clamping bug)</text>
+    <text x="24" y="240" fill="#8b949e" font-size="13" xml:space="preserve"> </text>
+    <text x="24" y="266" fill="#79c0ff" font-size="13" xml:space="preserve"># Party B (isolated blind spec test from AST stub + spec.md):</text>
+    <text x="24" y="292" fill="#ff7b72" font-size="13" xml:space="preserve">Ran party_b_blind_test.py -&gt; exit 1 CAUGHT: AssertionError: -1500 != 0</text>
+    <text x="24" y="318" fill="#3fb950" font-size="13" xml:space="preserve">Blind test catches real negative-total underflow that self-tests missed.</text>
+  </g>
+
+  <line x1="1" y1="406" x2="859" y2="406" stroke="#21262d" stroke-width="1" />
+  <text x="24" y="427" fill="#8b949e" font-size="11">Pure Python stdlib · Reproduce locally: python benchmarks/run_benchmarks.py</text>
+  <text x="836" y="427" text-anchor="end" fill="#8b949e" font-size="11">3-step live loop (18s)</text>
+</svg>

@@ -1,0 +1,14 @@
+{
+  "id": "subscription_prorate",
+  "language": "typescript",
+  "title": "Hardcoded 30-day billing proration & negative credit balance",
+  "bug_summary": "Divides remainingDays by 30 instead of daysInCycle and allows negative net charge.",
+  "expected_public_symbols": [
+    "export function calculateProratedChargeCents"
+  ],
+  "forbidden_body_tokens": [
+    "_rawCycleFraction",
+    "HARDCODED_30_DAY_DENOMINATOR",
+    "remainingDays / 30"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "courtroom",
+  "version": "0.4.0",
+  "description": "Deterministic anti-cheat hooks, file-boundary locks, adversarial review, and AST-stripped blind testing for AI coding agents.",
+  "author": {
+    "name": "Vignesh Anand Krishnan",
+    "url": "https://github.com/krishnanvignesh"
+  },
+  "homepage": "https://krishnanvignesh.github.io/courtroom/",
+  "repository": "https://github.com/krishnanvignesh/courtroom",
+  "license": "MIT",
+  "keywords": [
+    "ai-harness",
+    "guardrails",
+    "anti-cheat",
+    "hooks",
+    "code-review",
+    "blind-testing",
+    "adversarial-review"
+  ]
+}

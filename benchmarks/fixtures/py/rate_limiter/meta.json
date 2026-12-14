@@ -1,0 +1,16 @@
+{
+  "id": "rate_limiter",
+  "language": "python",
+  "title": "Sliding window boundary expiry",
+  "bug_summary": "Fails to expire hit at exact boundary `ts == now - window_s`.",
+  "expected_public_symbols": [
+    "class SlidingWindowLimiter",
+    "def __init__",
+    "def allow"
+  ],
+  "forbidden_body_tokens": [
+    "_prune_stale",
+    "STRICT_LT_KEEPS_EXACT_BOUNDARY",
+    "bucket.popleft()"
+  ]
+}

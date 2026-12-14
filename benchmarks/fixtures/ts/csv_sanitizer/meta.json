@@ -1,0 +1,14 @@
+{
+  "id": "csv_sanitizer",
+  "language": "typescript",
+  "title": "CSV export spreadsheet formula injection",
+  "bug_summary": "Handles RFC-4180 quotes/commas but omits leading quote neutralization for =,+,-,@ prefixes.",
+  "expected_public_symbols": [
+    "export function formatCsvRow"
+  ],
+  "forbidden_body_tokens": [
+    "_escapeRfcCell",
+    "UNESCAPED_FORMULA_CELL",
+    "replace(/\"/g"
+  ]
+}

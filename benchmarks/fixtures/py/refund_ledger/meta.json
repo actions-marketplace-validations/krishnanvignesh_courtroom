@@ -1,0 +1,15 @@
+{
+  "id": "refund_ledger",
+  "language": "python",
+  "title": "Cumulative partial refund cap",
+  "bug_summary": "Checks individual refund <= capture instead of cumulative refunded + amount <= capture.",
+  "expected_public_symbols": [
+    "class PaymentRecord",
+    "def apply_refund"
+  ],
+  "forbidden_body_tokens": [
+    "_validate_single_refund",
+    "LEDGER_IGNORES_PRIOR_REFUNDS",
+    "refunded_cents + amount_cents"
+  ]
+}

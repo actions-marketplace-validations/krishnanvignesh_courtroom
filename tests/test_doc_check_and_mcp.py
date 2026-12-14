@@ -13,15 +13,21 @@ from courtroom.mcp_server import handle_request
 
 def test_doc_check_template_vs_rendered_and_rulebook_sync(tmp_path: Path) -> None:
     repo_root = Path(__file__).resolve().parents[1]
-    template_skill = repo_root / "skills" / "courtroom" / "SKILL.md"
+    template_skill = repo_root / "skills" / "courtroom" / "templates" / "generic.SKILL.md"
+    plugin_skill = repo_root / "skills" / "courtroom" / "SKILL.md"
 
-    # Template has unresolved placeholders -> passes non-strict with warnings, fails require_rendered
+    # Generic template has unresolved placeholders -> passes non-strict with warnings, fails require_rendered
     res_tmpl = run_doc_check(template_skill, require_rendered=False)
     assert res_tmpl["passed"] is True
     assert res_tmpl["warnings"]
 
     res_strict = run_doc_check(template_skill, require_rendered=True)
     assert res_strict["passed"] is False
+
+    # Plugin SKILL.md is clean & placeholder-free -> passes strict with zero warnings
+    res_plugin = run_doc_check(plugin_skill, require_rendered=True)
+    assert res_plugin["passed"] is True
+    assert res_plugin["warnings"] == []
 
     # Init workspace + doc_check strict pass
     ws = init_workspace(tmp_path / "ws", preset="boe-pipeline")

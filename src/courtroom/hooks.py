@@ -1,17 +1,28 @@
-"""Automatic lifecycle hook installers and runners for Claude Code, Cursor, and Antigravity."""
+"""Automatic lifecycle hook installers and runners for Claude Code, Cursor, Codex, and Antigravity."""
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
 
-from courtroom.docket import check_checkpoint, check_completion_gate, load_docket
-from courtroom.jury import JuryClient, analyze_diff_smells
-from courtroom.paths import is_governance_file
-from courtroom.review_diff import _load_git_diff, parse_unified_diff
+from courtroom.docket import check_checkpoint
+from courtroom.guard_core import format_hook_output, run_stdlib_hook_check
+from courtroom.jury import JuryClient
+
+
+def resolve_courtroom_cmd(explicit_cmd: str | None = None) -> str:
+    """Return a working courtroom CLI invocation without assuming a local clone."""
+    if explicit_cmd and explicit_cmd.strip():
+        return explicit_cmd.strip()
+    if shutil.which("courtroom"):
+        return "courtroom"
+    if shutil.which("uvx"):
+        return "uvx --from agent-courtroom courtroom"
+    return f'"{sys.executable}" -m courtroom.cli'
 
 
 def _load_json_dict(path: Path) -> dict[str, Any]:
@@ -36,7 +47,8 @@ def _install_claude_hooks(root: Path, docket_path: str, cmd: str) -> Path:
     data = _load_json_dict(settings_path)
     hooks = data.setdefault("hooks", {})
 
-    pre_cmd = f"{cmd} hook-check --event pre-edit --format claude-code --stdin --docket {docket_path}"
+    pre_edit_cmd = f"{cmd} hook-check --event pre-edit --format claude-code --stdin --docket {docket_path}"
+    pre_bash_cmd = f"{cmd} hook-check --event pre-bash --format claude-code --stdin --docket {docket_path}"
     stop_cmd = f"{cmd} hook-check --event stop --format claude-code --stdin --docket {docket_path}"
 
     pre_list = list(hooks.get("PreToolUse", []))
@@ -44,7 +56,14 @@ def _install_claude_hooks(root: Path, docket_path: str, cmd: str) -> Path:
         pre_list.append(
             {
                 "matcher": "Edit|Write|MultiEdit",
-                "hooks": [{"type": "command", "command": pre_cmd}],
+                "hooks": [{"type": "command", "command": pre_edit_cmd}],
+            }
+        )
+    if not any("courtroom" in json.dumps(entry) and "pre-bash" in json.dumps(entry) for entry in pre_list):
+        pre_list.append(
+            {
+                "matcher": "Bash",
+                "hooks": [{"type": "command", "command": pre_bash_cmd}],
             }
         )
     hooks["PreToolUse"] = pre_list
@@ -64,19 +83,25 @@ def _install_cursor_hooks(root: Path, docket_path: str, cmd: str) -> Path:
     data.setdefault("version", 1)
     hooks = data.setdefault("hooks", {})
 
-    pre_cmd = f"{cmd} hook-check --event pre-edit --format cursor --stdin --docket {docket_path}"
+    pre_edit_cmd = f"{cmd} hook-check --event pre-edit --format cursor --stdin --docket {docket_path}"
+    pre_bash_cmd = f"{cmd} hook-check --event pre-bash --format cursor --stdin --docket {docket_path}"
     stop_cmd = f"{cmd} hook-check --event stop --format cursor --stdin --docket {docket_path}"
 
     pre_list = list(hooks.get("preToolUse", []))
     if not any("courtroom" in json.dumps(entry) and "pre-edit" in json.dumps(entry) for entry in pre_list):
         pre_list.append(
             {
-                "command": pre_cmd,
+                "command": pre_edit_cmd,
                 "matcher": "Write|StrReplace|Delete",
                 "failClosed": True,
             }
         )
     hooks["preToolUse"] = pre_list
+
+    shell_list = list(hooks.get("beforeShellExecution", []))
+    if not any("courtroom" in json.dumps(entry) and "pre-bash" in json.dumps(entry) for entry in shell_list):
+        shell_list.append({"command": pre_bash_cmd})
+    hooks["beforeShellExecution"] = shell_list
 
     stop_list = list(hooks.get("stop", []))
     if not any("courtroom" in json.dumps(entry) and "stop" in json.dumps(entry) for entry in stop_list):
@@ -98,14 +123,19 @@ def _install_cursor_hooks(root: Path, docket_path: str, cmd: str) -> Path:
 def _install_antigravity_hooks(root: Path, docket_path: str, cmd: str) -> Path:
     hooks_path = root / ".agents" / "hooks.json"
     data = _load_json_dict(hooks_path)
-    pre_cmd = f"{cmd} hook-check --event pre-edit --format antigravity --stdin --docket {docket_path}"
+    pre_edit_cmd = f"{cmd} hook-check --event pre-edit --format antigravity --stdin --docket {docket_path}"
+    pre_bash_cmd = f"{cmd} hook-check --event pre-bash --format antigravity --stdin --docket {docket_path}"
     stop_cmd = f"{cmd} hook-check --event stop --format antigravity --stdin --docket {docket_path}"
     data["courtroom-guard"] = {
         "PreToolUse": [
             {
                 "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file",
-                "hooks": [{"type": "command", "command": pre_cmd, "timeout": 10}],
-            }
+                "hooks": [{"type": "command", "command": pre_edit_cmd, "timeout": 10}],
+            },
+            {
+                "matcher": "run_command",
+                "hooks": [{"type": "command", "command": pre_bash_cmd, "timeout": 10}],
+            },
         ],
         "Stop": [
             {
@@ -123,116 +153,27 @@ def install_hooks(
     target_dir: str | Path,
     agent: str = "all",
     docket_path: str = ".courtroom_data/docket.json",
-    courtroom_cmd: str = "courtroom",
+    courtroom_cmd: str | None = None,
 ) -> dict[str, Any]:
     """Install idempotent Courtroom anti-drift hooks for Claude Code, Cursor, and/or Antigravity."""
     valid = ("claude-code", "cursor", "antigravity", "all")
     if agent not in valid:
         raise ValueError(f"Unsupported agent '{agent}'. Expected one of {valid}.")
 
+    cmd = resolve_courtroom_cmd(courtroom_cmd)
     root = Path(target_dir)
     agents = ["claude-code", "cursor", "antigravity"] if agent == "all" else [agent]
     files: list[str] = []
 
     for name in agents:
         if name == "claude-code":
-            files.append(str(_install_claude_hooks(root, docket_path, courtroom_cmd)))
+            files.append(str(_install_claude_hooks(root, docket_path, cmd)))
         elif name == "cursor":
-            files.append(str(_install_cursor_hooks(root, docket_path, courtroom_cmd)))
+            files.append(str(_install_cursor_hooks(root, docket_path, cmd)))
         elif name == "antigravity":
-            files.append(str(_install_antigravity_hooks(root, docket_path, courtroom_cmd)))
+            files.append(str(_install_antigravity_hooks(root, docket_path, cmd)))
 
-    return {"installed_agents": agents, "files": files}
-
-
-def _extract_payload_context(stdin_payload: str | None) -> dict[str, Any]:
-    empty: dict[str, Any] = {
-        "files": [],
-        "cwd": None,
-        "continuation_active": False,
-        "termination_reason": "",
-    }
-    if not stdin_payload or not stdin_payload.strip():
-        return empty
-    try:
-        data = json.loads(stdin_payload)
-    except json.JSONDecodeError:
-        return empty
-    if not isinstance(data, dict):
-        return empty
-
-    extracted: list[str] = []
-    file_keys = ("file_path", "path", "target_file", "Path", "TargetFile", "AbsolutePath", "TargetFilePath")
-
-    tool_input = data.get("tool_input")
-    if isinstance(tool_input, dict):
-        for key in file_keys:
-            if tool_input.get(key):
-                extracted.append(str(tool_input[key]))
-
-    tool_call = data.get("toolCall")
-    if isinstance(tool_call, dict):
-        args = tool_call.get("args")
-        if isinstance(args, dict):
-            for key in file_keys:
-                if args.get(key):
-                    extracted.append(str(args[key]))
-
-    for key in file_keys:
-        if data.get(key):
-            extracted.append(str(data[key]))
-    if isinstance(data.get("files"), list):
-        extracted.extend(str(f) for f in data["files"] if f)
-
-    cwd: str | None = None
-    if data.get("cwd"):
-        cwd = str(data["cwd"])
-    elif isinstance(data.get("workspacePaths"), list) and data["workspacePaths"]:
-        cwd = str(data["workspacePaths"][0])
-    elif isinstance(data.get("workspace_roots"), list) and data["workspace_roots"]:
-        cwd = str(data["workspace_roots"][0])
-
-    return {
-        "files": list(dict.fromkeys(extracted)),
-        "cwd": cwd,
-        "continuation_active": bool(data.get("continuationActive", False)),
-        "termination_reason": str(data.get("terminationReason", "") or ""),
-    }
-
-
-def _extract_files_from_payload(stdin_payload: str | None) -> list[str]:
-    return list(_extract_payload_context(stdin_payload)["files"])
-
-
-def _format_hook_output(
-    event: str,
-    code: int,
-    payload: dict[str, Any],
-    output_format: str,
-) -> tuple[int, dict[str, Any]]:
-    if output_format != "antigravity":
-        return code, payload
-
-    if event == "pre-edit":
-        if code != 0:
-            reasons = payload.get("violations") or [
-                (payload.get("jury") or {}).get("reason") or "Blocked by Courtroom pre-edit guard."
-            ]
-            return 0, {"decision": "deny", "reason": str(reasons[0])}
-        return 0, {"decision": "allow"}
-
-    if event == "post-edit":
-        return 0, {}
-
-    if event == "stop":
-        if code != 0:
-            return 0, {
-                "decision": "continue",
-                "reason": str(payload.get("reason") or "Incomplete approved docket items remain."),
-            }
-        return 0, {}
-
-    return 0, {}
+    return {"installed_agents": agents, "command": cmd, "files": files}
 
 
 def run_hook_check(
@@ -245,105 +186,40 @@ def run_hook_check(
     jury_backend: str = "none",
     output_format: str = "raw",
     repo_root: str | Path | None = None,
+    command: str = "",
 ) -> tuple[int, dict[str, Any]]:
-    """Execute a hook check for pre-edit, post-edit, or stop events. Returns (exit_code, payload)."""
-    ctx = _extract_payload_context(stdin_payload)
-    payload_cwd = ctx.get("cwd")
+    """Execute a hook check for pre-edit, pre-bash, post-edit, or stop events."""
+    if event in ("pre-bash", "stop"):
+        return run_stdlib_hook_check(
+            event=event,
+            docket_path=docket_path,
+            file_path=file_path,
+            command=command,
+            stdin_payload=stdin_payload,
+            output_format=output_format,
+            repo_root=repo_root,
+        )
 
-    d_path = Path(docket_path)
-    if not d_path.is_absolute() and payload_cwd:
-        cwd_path = Path(payload_cwd)
-        if cwd_path.is_dir():
-            d_path = cwd_path / d_path
+    from courtroom.guard_core import _resolve_docket_and_root, extract_hook_context
 
-    l_path: str | Path | None = law_dir
-    if law_dir is not None:
-        lp = Path(law_dir)
-        if not lp.is_absolute() and payload_cwd:
-            cand_l = Path(payload_cwd) / lp
-            if cand_l.is_dir():
-                l_path = cand_l
+    ctx = extract_hook_context(stdin_payload)
+    d_path, eff_root = _resolve_docket_and_root(docket_path, ctx.get("cwd"), repo_root)
 
     if not d_path.is_file():
-        return _format_hook_output(
+        return format_hook_output(
             event,
             0,
             {"status": "no_active_docket", "action": "pass", "event": event},
             output_format,
         )
 
-    if repo_root is not None:
-        eff_root: Path | None = Path(repo_root)
-    elif payload_cwd:
-        eff_root = Path(payload_cwd)
-    elif d_path.parent.name == ".courtroom_data":
-        eff_root = d_path.parent.parent
-    else:
-        eff_root = d_path.parent
-
-    if event == "stop":
-        term_reason = str(ctx.get("termination_reason", ""))
-        if ctx.get("continuation_active") or term_reason in (
-            "USER_CANCELED",
-            "ERROR",
-            "MAX_INVOCATIONS",
-            "MAX_FORCED_INVOCATIONS",
-        ):
-            return _format_hook_output(
-                event,
-                0,
-                {
-                    "event": event,
-                    "passed": True,
-                    "bypassed": True,
-                    "reason": "Allowing stop on continuation/terminal hook condition.",
-                },
-                output_format,
-            )
-        res = check_completion_gate(d_path)
-        d_data = load_docket(d_path)
-        blocking_smells: list[dict[str, Any]] = []
-        try:
-            raw_diff = _load_git_diff(eff_root, staged=False, include_untracked=True)
-        except (RuntimeError, OSError):
-            raw_diff = ""
-
-        if raw_diff.strip():
-            parsed = parse_unified_diff(raw_diff)
-            allowed_list = list(d_data.get("allowed_files", []) or [])
-            explicit_gov = any(is_governance_file(p) for p in allowed_list)
-            changed_files: list[str] = []
-            for f_entry in parsed["files"]:
-                fpath = str(f_entry.get("path", ""))
-                if not fpath or fpath == ".courtroom_data" or fpath.startswith(".courtroom_data/"):
-                    continue
-                if not explicit_gov and is_governance_file(fpath):
-                    continue
-                changed_files.append(fpath)
-            if changed_files:
-                allowed_set = set(changed_files) | {"<diff>"}
-                smells = [s for s in analyze_diff_smells(raw_diff, changed_files) if s["file"] in allowed_set]
-                blocking_smells = [s for s in smells if s.get("severity") in ("critical", "high")]
-
-        passed = bool(res["passed"]) and not blocking_smells
-        reason_parts: list[str] = []
-        if not res["passed"] and res.get("reason"):
-            reason_parts.append(str(res["reason"]))
-        if blocking_smells:
-            reason_parts.append(
-                "Blocking diff smell(s) detected: "
-                + "; ".join(f"[{s['severity']}] {s['detail']}" for s in blocking_smells[:3])
-            )
-        combined_reason = " ".join(reason_parts) if reason_parts else str(res.get("reason", ""))
-        raw_code = 0 if passed else 2
-        payload = {
-            "event": event,
-            **res,
-            "passed": passed,
-            "reason": combined_reason,
-            "smells": blocking_smells,
-        }
-        return _format_hook_output(event, raw_code, payload, output_format)
+    l_path: str | Path | None = law_dir
+    if law_dir is not None and ctx.get("cwd"):
+        lp = Path(law_dir)
+        if not lp.is_absolute():
+            cand_l = Path(str(ctx["cwd"])) / lp
+            if cand_l.is_dir():
+                l_path = cand_l
 
     files = [file_path] if file_path else ctx["files"]
     if event == "pre-edit":
@@ -356,7 +232,7 @@ def run_hook_check(
             repo_root=eff_root,
         )
         raw_code = 2 if res["action"] in ("block", "escalate_judge") else 0
-        return _format_hook_output(event, raw_code, {"event": event, **res}, output_format)
+        return format_hook_output(event, raw_code, {"event": event, **res}, output_format)
 
     if event == "post-edit":
         jury = None if jury_backend == "none" else JuryClient(backend=jury_backend)
@@ -369,9 +245,9 @@ def run_hook_check(
             repo_root=eff_root,
         )
         raw_code = 2 if res["action"] in ("block", "escalate_judge") else 0
-        return _format_hook_output(event, raw_code, {"event": event, **res}, output_format)
+        return format_hook_output(event, raw_code, {"event": event, **res}, output_format)
 
-    raise ValueError(f"Unsupported hook event '{event}'. Expected pre-edit, post-edit, or stop.")
+    raise ValueError(f"Unsupported hook event '{event}'. Expected pre-edit, pre-bash, post-edit, or stop.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -384,7 +260,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Agent platform to configure.",
     )
     parser.add_argument("--docket", default=".courtroom_data/docket.json", help="Path to active docket.")
-    parser.add_argument("--cmd", default="courtroom", help="Courtroom CLI executable name.")
+    parser.add_argument(
+        "--cmd",
+        default=None,
+        help="Courtroom CLI executable prefix (auto-detects courtroom / uvx / python when omitted).",
+    )
     args = parser.parse_args(argv)
 
     res = install_hooks(
@@ -399,9 +279,10 @@ def main(argv: list[str] | None = None) -> int:
 
 def hook_check_main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run Courtroom lifecycle hook check.")
-    parser.add_argument("--event", required=True, choices=["pre-edit", "post-edit", "stop"])
+    parser.add_argument("--event", required=True, choices=["pre-edit", "pre-bash", "post-edit", "stop"])
     parser.add_argument("--docket", default=".courtroom_data/docket.json")
     parser.add_argument("--file", default=None, help="Target file path being edited.")
+    parser.add_argument("--command", default="", help="Shell command for pre-bash checks.")
     parser.add_argument("--action", default="", help="Optional action summary.")
     parser.add_argument("--law-dir", default=None)
     parser.add_argument("--repo-root", default=None)
@@ -410,7 +291,7 @@ def hook_check_main(argv: list[str] | None = None) -> int:
         "--format",
         dest="output_format",
         default="raw",
-        choices=["raw", "antigravity", "claude-code", "cursor"],
+        choices=["raw", "antigravity", "claude-code", "codex", "cursor"],
         help="Hook stdout/exit protocol format.",
     )
     parser.add_argument(
@@ -432,7 +313,13 @@ def hook_check_main(argv: list[str] | None = None) -> int:
         jury_backend=args.jury_provider,
         output_format=args.output_format,
         repo_root=args.repo_root,
+        command=args.command,
     )
+    if code != 0:
+        from courtroom.guard_core import _primary_block_reason
+
+        msg = _primary_block_reason(payload, "Blocked by Courtroom guardrail.")
+        print(f"Courtroom [{args.event}]: {msg}", file=sys.stderr)
     print(json.dumps(payload, indent=2))
     return code
 

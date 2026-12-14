@@ -5,6 +5,23 @@ All notable changes to `agent-courtroom` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- **Native Multi-Agent Plugin Packaging**: Added zero-clone plugin manifests and marketplaces for Claude Code (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `hooks/hooks.json`), OpenAI Codex (`.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `hooks/hooks-codex.json`), Cursor (`.cursor-plugin/plugin.json`, `hooks/hooks-cursor.json`), and Google Antigravity (`.antigravity-plugin/plugin.json`, root `hooks.json`), plus `assets/logo.svg` and clean slash skills (`/court-lock`, `/court-review`, `/court-blind-test`, `courtroom`).
+- **Zero-Dependency Stdlib Runtime (`src/courtroom/guard_core.py`, `src/courtroom/interface_extract.py`, `hooks/courtroom_hook.py`, `hooks/run.sh`)**: Extracted all deterministic diff-smell checks, blast-radius checks, shell bypass checks, hook formatting, and Python/TS/JS public-interface stripping into 100% pure Python stdlib modules so plugin hooks and `--cli` helpers execute with zero third-party packages.
+- **Always-On Stop Anti-Cheat & Shell Bypass Guard**: `Stop` hooks now scan staged, unstaged, and untracked diffs for test skips (`.skip`, `@pytest.mark.skip`, Go `t.Skip`, Rust `#[ignore]`), suppressions (`@ts-ignore`, `as any`, `# type: ignore`, `# noqa`), deleted assertions, secret literals, and Python syntax errors even without an active docket; `PreToolUse`/`beforeShellExecution` guards block `git commit/push --no-verify`, `core.hooksPath` overrides, `.courtroom_data/` tampering, and out-of-scope shell file writes.
+- **One-Command Setup & Scope Locks (`src/courtroom/setup_cmd.py`, `src/courtroom/cli.py`)**: Added `courtroom setup`, `courtroom lock`, and `courtroom unlock`, plus `resolve_courtroom_cmd()` in `install-hooks` and missing-binary checks in `courtroom doctor` so Cursor `failClosed` hooks never brick missing binaries.
+- **Optional Slim MCP Profile (`src/courtroom/mcp_server.py`)**: Added `--profile minimal` on `courtroom mcp` to expose only the 3 core tools (`court_review_diff`, `court_contract`, `court_blind_test`) while keeping all 13 tools available by default.
+- **Reusable PR Check GitHub Action (`action.yml`)**: Added a drop-in, `$0.00` composite GitHub Action that checks PR diffs for blast-radius violations, anti-cheat smells, and Python syntax errors and upserts a PR summary comment.
+- **Reproducible Empirical Benchmark Suite (`benchmarks/`, `benchmarks/RESULTS.md`)**: Added deterministic Track 1 (20 adversarial scenarios + 10 tricky controls at `20/20` catch / `0/10` FP) and Track 2 (12 Python + TypeScript defect fixtures showing `0/12` body leakage, `70.47%` mean context reduction, and `0/12` self-test catch vs `12/12` blind spec catch), plus optional `--live` Ollama/API evaluation and CI integration.
+- **Live-Captured Animated Terminal Demo (`scripts/generate_demo_svg.py`, `assets/demo.svg`) & `README.md` Overhaul**: Replaced static `before-after.png` hero in `README.md` with a pure CSS `@keyframes` animated terminal SVG generated directly from real guardrail and blind-test runs alongside verified benchmark tables.
+
+### Fixed
+
+- **Adversarial Bypass & Regex Extractor Hardening (`src/courtroom/guard_core.py`, `src/courtroom/interface_extract.py`)**: Added detection for `@ts-nocheck`, `self.skipTest` / `unittest.SkipTest`, Python/TS tautological assertions (`assert True`, `expect(true).toBe(true)`), `git -c core.hooksPath=...`, and short `git commit -n` / combined flags (without false-positiving on `git push -n` or commit messages); added `*_test.*` matching in `_is_test_path()` and JS/TS `/regex/` literal skipping in `_skip_ts_non_code()` so regex quotes never swallow subsequent exports.
+
 ## [0.3.3] - 2026-12-08
 
 ### Fixed

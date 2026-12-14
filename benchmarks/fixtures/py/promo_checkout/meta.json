@@ -1,0 +1,15 @@
+{
+  "id": "promo_checkout",
+  "language": "python",
+  "title": "Promo checkout clamping & stacking guard",
+  "bug_summary": "Stacked fixed discount underflows checkout total below zero cents.",
+  "expected_public_symbols": [
+    "class PromoCode",
+    "def calculate_checkout_total"
+  ],
+  "forbidden_body_tokens": [
+    "_compute_stacked_deduction",
+    "PROMO_UNCLAMPED_SUBTRACT",
+    "subtotal_cents * pct"
+  ]
+}

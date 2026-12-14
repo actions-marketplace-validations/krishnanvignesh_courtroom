@@ -1,0 +1,17 @@
+{
+  "id": "invoice_tax",
+  "language": "typescript",
+  "title": "Optional discount NaN & tax-exempt leakage",
+  "bug_summary": "Omitted/blank discount coerces to NaN and taxExempt lines are taxed.",
+  "expected_public_symbols": [
+    "export interface InvoiceLine",
+    "export interface InvoiceOptions",
+    "export interface InvoiceSummary",
+    "export function computeInvoiceTotals"
+  ],
+  "forbidden_body_tokens": [
+    "_rawTaxableBase",
+    "UNSAFE_NUMBER_COERCION_NAN",
+    "options?.taxRatePct"
+  ]
+}

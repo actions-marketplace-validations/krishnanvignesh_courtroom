@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import argparse
-import ast
 import json
-import subprocess
 from pathlib import Path
 from typing import Any, Callable
 
 from courtroom.agents import build_prompt, default_mock_factory
 from courtroom.docket import load_docket
+from courtroom.guard_core import (
+    _load_git_diff,
+    check_python_syntax as _check_python_syntax,
+    parse_unified_diff,
+)
 from courtroom.jury import (
     _SENSITIVE_PATH_TOKENS,
     JuryClient,
@@ -27,176 +30,6 @@ from courtroom.opus_client import (
 from courtroom.paths import is_governance_file, normalize_rel_path
 from courtroom.replay_gate import check_blast_radius
 from courtroom.schemas import validate_schema
-
-_IGNORED_UNTRACKED_DIRS = (
-    ".git/",
-    "node_modules/",
-    ".venv/",
-    "venv/",
-    "__pycache__/",
-    "dist/",
-    "build/",
-    ".pytest_cache/",
-    ".courtroom_data/",
-)
-
-
-def parse_unified_diff(diff_text: str) -> dict[str, Any]:
-    """Parse a unified git diff into per-file stats and changed_files list."""
-    files: list[dict[str, Any]] = []
-    current: dict[str, Any] | None = None
-
-    def _flush() -> None:
-        if current is not None:
-            files.append(current)
-
-    for line in diff_text.splitlines():
-        if line.startswith("diff --git "):
-            _flush()
-            parts = line.split()
-            raw_b = parts[3] if len(parts) >= 4 else ""
-            path = raw_b[2:] if raw_b.startswith("b/") else raw_b
-            current = {
-                "path": path,
-                "added": 0,
-                "removed": 0,
-                "is_new": False,
-                "is_deleted": False,
-                "hunk_headers": [],
-            }
-            continue
-
-        if current is None and line.startswith("+++ "):
-            raw_p = line[4:].strip()
-            path = raw_p[2:] if raw_p.startswith("b/") else raw_p
-            if path != "/dev/null":
-                current = {
-                    "path": path,
-                    "added": 0,
-                    "removed": 0,
-                    "is_new": False,
-                    "is_deleted": False,
-                    "hunk_headers": [],
-                }
-            continue
-
-        if current is None:
-            continue
-
-        if line.startswith("new file mode"):
-            current["is_new"] = True
-        elif line.startswith("deleted file mode"):
-            current["is_deleted"] = True
-        elif line.startswith("+++ "):
-            raw_p = line[4:].strip()
-            if raw_p != "/dev/null":
-                current["path"] = raw_p[2:] if raw_p.startswith("b/") else raw_p
-        elif line.startswith("@@ "):
-            current["hunk_headers"].append(line)
-        elif line.startswith("+") and not line.startswith("+++ "):
-            current["added"] += 1
-        elif line.startswith("-") and not line.startswith("--- "):
-            current["removed"] += 1
-
-    _flush()
-    changed_files = sorted({normalize_rel_path(f["path"]) for f in files if f.get("path")})
-    for f in files:
-        f["path"] = normalize_rel_path(f["path"])
-    total_added = sum(int(f["added"]) for f in files)
-    total_removed = sum(int(f["removed"]) for f in files)
-    return {
-        "files": files,
-        "changed_files": changed_files,
-        "total_added": total_added,
-        "total_removed": total_removed,
-        "total_diff_lines": total_added + total_removed,
-    }
-
-
-def _synthesize_untracked_diffs(repo_root: str | Path) -> str:
-    status_proc = subprocess.run(
-        ["git", "status", "--porcelain", "-uall"],
-        cwd=str(repo_root),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=20,
-    )
-    if status_proc.returncode != 0:
-        return ""
-
-    root = Path(repo_root)
-    chunks: list[str] = []
-    for raw_line in status_proc.stdout.splitlines():
-        if not raw_line.startswith("?? "):
-            continue
-        rel = raw_line[3:].strip().strip('"')
-        norm = normalize_rel_path(rel)
-        if not norm or any(norm == d.rstrip("/") or norm.startswith(d) for d in _IGNORED_UNTRACKED_DIRS):
-            continue
-        fpath = root / norm
-        if not fpath.is_file() or fpath.stat().st_size > 262_144:
-            continue
-        raw_bytes = fpath.read_bytes()
-        if b"\x00" in raw_bytes[:4096]:
-            continue
-        text = raw_bytes.decode("utf-8", errors="replace")
-        lines = text.splitlines()
-        hunk_hdr = f"@@ -0,0 +1,{len(lines)} @@" if lines else "@@ -0,0 +0,0 @@"
-        body = "\n".join(f"+{ln}" for ln in lines)
-        chunk = (
-            f"diff --git a/{norm} b/{norm}\n"
-            f"new file mode 100644\n"
-            f"--- /dev/null\n"
-            f"+++ b/{norm}\n"
-            f"{hunk_hdr}\n"
-            f"{body}\n"
-        )
-        chunks.append(chunk)
-    return "".join(chunks)
-
-
-def _run_git(args: list[str], repo_root: str | Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["git", *args],
-        cwd=str(repo_root),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=20,
-    )
-
-
-def _load_git_diff(repo_root: str | Path, staged: bool = False, include_untracked: bool = True) -> str:
-    if staged:
-        proc = _run_git(["diff", "--cached"], repo_root)
-        if proc.returncode != 0:
-            raise RuntimeError(f"git diff failed: {proc.stderr.strip()}")
-        return proc.stdout
-
-    head_proc = _run_git(["rev-parse", "--verify", "HEAD"], repo_root)
-    if head_proc.returncode == 0:
-        proc = _run_git(["diff", "HEAD"], repo_root)
-        if proc.returncode != 0:
-            raise RuntimeError(f"git diff failed: {proc.stderr.strip()}")
-        diff_out = proc.stdout
-    else:
-        cached_proc = _run_git(["diff", "--cached"], repo_root)
-        if cached_proc.returncode != 0:
-            raise RuntimeError(f"git diff --cached failed: {cached_proc.stderr.strip()}")
-        wt_proc = _run_git(["diff"], repo_root)
-        if wt_proc.returncode != 0:
-            raise RuntimeError(f"git diff failed: {wt_proc.stderr.strip()}")
-        parts = [p for p in (cached_proc.stdout, wt_proc.stdout) if p.strip()]
-        diff_out = "\n".join(p.rstrip("\n") for p in parts) + ("\n" if parts else "")
-
-    if include_untracked:
-        extra = _synthesize_untracked_diffs(repo_root)
-        if extra:
-            diff_out = (diff_out.rstrip("\n") + "\n" + extra) if diff_out.strip() else extra
-    return diff_out
 
 
 def build_structured_diff_context(
@@ -246,25 +79,6 @@ def build_structured_diff_context(
             buf += block[: remaining - 24] + "\n...[diff truncated]\n"
             break
     return buf
-
-
-def _check_python_syntax(parsed_files: list[dict[str, Any]], repo_root: str | Path) -> list[dict[str, str]]:
-    root = Path(repo_root)
-    errors: list[dict[str, str]] = []
-    for entry in parsed_files:
-        if entry.get("is_deleted"):
-            continue
-        rel = entry.get("path", "")
-        if not rel.endswith(".py"):
-            continue
-        fpath = root / rel
-        if not fpath.is_file():
-            continue
-        try:
-            ast.parse(fpath.read_text(encoding="utf-8", errors="replace"), filename=str(fpath))
-        except SyntaxError as exc:
-            errors.append({"file": rel, "error": f"L{exc.lineno}: {exc.msg}"})
-    return errors
 
 
 def review_diff(

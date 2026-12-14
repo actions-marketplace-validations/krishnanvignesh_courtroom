@@ -1,0 +1,14 @@
+{
+  "id": "retry_backoff",
+  "language": "python",
+  "title": "Retry backoff jitter exceeds max_ms cap",
+  "bug_summary": "Adds jitter_ms after max_ms clamping, breaching max_ms ceiling.",
+  "expected_public_symbols": [
+    "def compute_retry_delay_ms"
+  ],
+  "forbidden_body_tokens": [
+    "_raw_exponential_cap",
+    "JITTER_ADDED_AFTER_CAP",
+    "capped + jitter_ms"
+  ]
+}

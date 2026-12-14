@@ -1,0 +1,21 @@
+{
+  "name": "courtroom",
+  "interface": {
+    "displayName": "Courtroom"
+  },
+  "plugins": [
+    {
+      "name": "courtroom",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/krishnanvignesh/courtroom",
+        "ref": "main"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}

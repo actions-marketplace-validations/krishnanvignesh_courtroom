@@ -1,0 +1,42 @@
+{
+  "name": "courtroom",
+  "version": "0.4.0",
+  "description": "Deterministic anti-cheat hooks, file-boundary locks, adversarial review, and AST-stripped blind testing for AI coding agents.",
+  "author": {
+    "name": "Vignesh Anand Krishnan",
+    "url": "https://github.com/krishnanvignesh"
+  },
+  "homepage": "https://krishnanvignesh.github.io/courtroom/",
+  "repository": "https://github.com/krishnanvignesh/courtroom",
+  "license": "MIT",
+  "keywords": [
+    "ai-harness",
+    "guardrails",
+    "anti-cheat",
+    "hooks",
+    "code-review",
+    "blind-testing"
+  ],
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks-codex.json",
+  "interface": {
+    "displayName": "Courtroom",
+    "shortDescription": "Deterministic anti-cheat & scope guardrails",
+    "longDescription": "Stop letting coding agents grade their own homework. Blocks .skip/@ts-ignore/noqa shortcuts, git --no-verify bypasses, and out-of-scope file edits at $0.00, plus isolated AST-stripped blind testing.",
+    "developerName": "Vignesh Anand Krishnan",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Instructions",
+      "Lifecycle hooks"
+    ],
+    "websiteURL": "https://krishnanvignesh.github.io/courtroom/",
+    "defaultPrompt": [
+      "Lock file boundaries and implement this change safely",
+      "Run an adversarial diff review on my uncommitted changes",
+      "Run blind spec-to-test verification from public interfaces"
+    ],
+    "brandColor": "#F59E0B",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg"
+  }
+}

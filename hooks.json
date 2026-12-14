@@ -1,0 +1,33 @@
+{
+  "courtroom-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/courtroom_hook.py --event pre-edit --format antigravity --stdin --docket .courtroom_data/docket.json",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./hooks/courtroom_hook.py --event pre-bash --format antigravity --stdin --docket .courtroom_data/docket.json",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./hooks/courtroom_hook.py --event stop --format antigravity --stdin --docket .courtroom_data/docket.json",
+        "timeout": 15
+      }
+    ]
+  }
+}

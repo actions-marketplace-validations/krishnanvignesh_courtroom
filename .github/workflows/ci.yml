@@ -38,6 +38,9 @@ jobs:
       - name: Run test suite
         run: uv run pytest -v
 
+      - name: Run reproducible benchmarks
+        run: uv run python benchmarks/run_benchmarks.py
+
       - name: Check SKILL.md template structure
         run: uv run python tools/courtroom/doc_check.py --skill skills/courtroom/SKILL.md
 

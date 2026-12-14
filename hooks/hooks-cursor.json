@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "command": "python3 ./hooks/courtroom_hook.py --event pre-edit --format cursor --stdin --docket .courtroom_data/docket.json",
+        "matcher": "Write|StrReplace|Delete"
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "python3 ./hooks/courtroom_hook.py --event pre-bash --format cursor --stdin --docket .courtroom_data/docket.json"
+      }
+    ],
+    "stop": [
+      {
+        "command": "python3 ./hooks/courtroom_hook.py --event stop --format cursor --stdin --docket .courtroom_data/docket.json"
+      }
+    ]
+  }
+}

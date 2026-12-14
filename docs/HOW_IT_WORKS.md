@@ -359,6 +359,9 @@ A rebuttal answers every objection with `stance: "concede"` (plus `amendment`) o
 | Command | What it does |
 |---|---|
 | `courtroom init --dir PATH --preset NAME` | Scaffold `law/`, `plans/`, `tracker.md`, and preset-specific `SKILL.md`. |
+| `courtroom setup [--agent auto\|claude-code\|cursor\|antigravity\|all] [--with-mcp]` | One-command setup: installs hooks, renders skills/rules, updates `.gitignore`, runs `doctor`. |
+| `courtroom lock FILES... [--forbid GLOBS...] [--goal TEXT]` | Lock allowed/forbidden task files (`.courtroom_data/contract.yaml` + `docket.json`). |
+| `courtroom unlock [--dir PATH]` | Mark active Task Docket completed and lift scope locks. |
 | `courtroom render-skill --preset NAME --out PATH` | Render `SKILL.md` (override with `--project`, `--system`, `--prod-model`, `--court-model`, `--skill-path`, `--court-code-dir`). |
 | `courtroom contract create \| check \| show …` | Manage lightweight Tier-1 brownfield `.courtroom_data/contract.yaml` + `docket.json`. |
 | `courtroom plan challenge \| judge \| record-challenge \| record-verdict …` | Step 1 plan hearing (`host` two-phase handshake, `--provider auto/mock/...`, `--docket`). |
@@ -367,8 +370,8 @@ A rebuttal answers every objection with `stance: "concede"` (plus `amendment`) o
 | `courtroom docket create \| progress \| checkpoint \| complete-check \| show …` | Manage the anti-drift Task Docket and retry circuit breaker. |
 | `courtroom jury detect \| drift \| fast-track …` | Inspect resolved Jury backend (`host`/`llm`/`jev`/`mock`), run drift/smell check, or check fast-track triage. |
 | `courtroom review-diff [--staged \| --diff-file PATH] [--deep] …` | Zero-setup adversarial review of git + untracked diffs (System-0 smells + fast-track + Jury). |
-| `courtroom install-hooks --dir PATH --agent {claude-code,cursor,antigravity,all}` | Install idempotent `PreToolUse`/`Stop` lifecycle hooks (`.agents/hooks.json` for Antigravity). |
-| `courtroom hook-check --event {pre-edit,post-edit,stop} [--stdin] [--format …]` | Non-blocking hook entrypoint supporting Antigravity JSON decisions and absolute paths. |
+| `courtroom install-hooks --dir PATH --agent {claude-code,cursor,antigravity,all}` | Install idempotent `PreToolUse`/`Bash`/`Stop` lifecycle hooks (`.agents/hooks.json` for Antigravity). |
+| `courtroom hook-check --event {pre-edit,pre-bash,post-edit,stop} [--stdin] [--format …]` | Non-blocking hook entrypoint supporting Antigravity, Cursor, Codex, and Claude Code protocols. |
 | `courtroom doctor [--dir PATH]` | Verify Python, hooks, skills, provider auto-detection, and dotfile/absolute-path self-test. |
 | `courtroom replay-gate …` | Step 3a `$0` diff + blast-radius gate. |
 | `courtroom run-pipeline …` | Step 3b sample pipeline run. |
@@ -378,7 +381,7 @@ A rebuttal answers every objection with `stance: "concede"` (plus `amendment`) o
 | `courtroom law [--route --changed-files ... --active-only] …` | Print assembled Parts 0–3 law or run the `O(1)` sparse MoE router. |
 | `courtroom build-sample …` | Build a sample manifest. |
 | `courtroom doc-check …` | Validate `SKILL.md`, placeholders, append-only decisions, rulebook sync. |
-| `courtroom mcp` | Start the stdio MCP server (13 tools + optional `sampling/createMessage`). |
+| `courtroom mcp [--profile {full,minimal}]` | Start the stdio MCP server (13 tools by default, 3-tool core with `--profile minimal`, plus `sampling/createMessage`). |
 
 Common flags on model commands: `--provider {auto,mock,host,bedrock,anthropic,openai,openai_compat}`, `--model`, `--budget-usd`, `--ledger`, `--cache-dir`, `--repo-root`.
 
@@ -410,31 +413,32 @@ The same scripts are available as standalone wrappers in [`tools/courtroom/`](..
 
 ## 14. Editor / agent integration details
 
-All integrations use the same MCP block:
+Native plugin installs work without cloning, `uv`, or extra dependencies:
+
+- **Claude Code:** `/plugin marketplace add krishnanvignesh/courtroom` then `/plugin install courtroom@courtroom`
+- **Codex:** `codex plugin marketplace add krishnanvignesh/courtroom` then `codex plugin add courtroom@courtroom`
+- **Antigravity:** `agy plugin install https://github.com/krishnanvignesh/courtroom`
+- **Cursor / CLI Setup:** `uv tool install agent-courtroom` then `courtroom setup --agent cursor` (or `--agent all`)
+
+Optional zero-clone MCP server block (use `--profile minimal` for the 3-tool core):
 
 ```json
 {
   "mcpServers": {
     "courtroom": {
-      "command": "uv",
-      "args": ["run", "--directory", "/path/to/courtroom", "courtroom", "mcp"]
+      "command": "uvx",
+      "args": ["--from", "agent-courtroom", "courtroom", "mcp", "--profile", "minimal"]
     }
   }
 }
 ```
 
-| Agent | Skill location | Hooks & MCP registration |
+| Agent | Skill / Plugin Manifest | Hooks & MCP registration |
 |---|---|---|
-| **Antigravity** | `.agents/skills/courtroom/SKILL.md` (or `~/.gemini/config/skills/courtroom/SKILL.md`) | `install-hooks --agent antigravity` (`.agents/hooks.json`); add MCP block to `mcp_config.json` |
-| **Claude Code** | `.claude/skills/courtroom/SKILL.md` | `install-hooks --agent claude-code` (`.claude/settings.json`); `claude mcp add courtroom -- uv run --directory /path/to/courtroom courtroom mcp` |
-| **Cursor** | `.cursor/rules/courtroom.mdc` | `install-hooks --agent cursor` (`.cursor/hooks.json`); add MCP block to `.cursor/mcp.json` |
-| **Codex / Windsurf / Cline / custom** | Your agent's instructions file | Add block to the client's MCP config |
-
-Render the skill with:
-
-```bash
-uv run courtroom render-skill --preset software-default --out <skill-location>
-```
+| **Antigravity** | `.antigravity-plugin/plugin.json` / `.agents/skills/courtroom/SKILL.md` | Root `hooks.json` or `courtroom setup --agent antigravity` (`.agents/hooks.json`) |
+| **Claude Code** | `.claude-plugin/plugin.json` / `.claude/skills/courtroom/SKILL.md` | `hooks/hooks.json` or `courtroom setup --agent claude-code`; `claude mcp add courtroom -- uvx --from agent-courtroom courtroom mcp --profile minimal` |
+| **Codex** | `.codex-plugin/plugin.json` & `.agents/plugins/marketplace.json` | `hooks/hooks-codex.json` (`codex plugin add courtroom@courtroom`) |
+| **Cursor** | `.cursor-plugin/plugin.json` / `.cursor/rules/courtroom.mdc` | `hooks/hooks-cursor.json` or `courtroom setup --agent cursor --with-mcp` (`.cursor/hooks.json` + `.cursor/mcp.json`) |
 
 ---
 

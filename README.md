@@ -197,6 +197,8 @@ Or add to any MCP client config (`.cursor/mcp.json`, `mcp_config.json`, etc.):
 
 Pass `courtroom setup --with-mcp` to configure this automatically.
 
+You can also browse all 13 tools, inspect the quality score on the [Glama MCP Server listing](https://glama.ai/mcp/servers/krishnanvignesh/courtroom), or test the server online using [MCP Inspector](https://glama.ai/mcp/inspector).
+
 </details>
 
 ---

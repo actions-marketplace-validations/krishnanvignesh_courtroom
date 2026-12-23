@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.krishnanvignesh/courtroom",
+  "title": "Courtroom",
+  "description": "Deterministic anti-cheat hooks, file locks, and AST-stripped blind spec testing for coding agents.",
+  "version": "0.4.0",
+  "websiteUrl": "https://krishnanvignesh.github.io/courtroom/",
+  "repository": {
+    "url": "https://github.com/krishnanvignesh/courtroom",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "agent-courtroom",
+      "version": "0.4.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "--from",
+          "value": "agent-courtroom==0.4.0",
+          "isRequired": true,
+          "description": "PyPI distribution providing the courtroom CLI entrypoint."
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "courtroom"
+        },
+        {
+          "type": "positional",
+          "value": "mcp"
+        },
+        {
+          "type": "named",
+          "name": "--profile",
+          "valueHint": "minimal",
+          "isRequired": false,
+          "description": "Expose either 'minimal' (3 core tools) or 'full' (all 13 governance tools)."
+        }
+      ]
+    }
+  ]
+}

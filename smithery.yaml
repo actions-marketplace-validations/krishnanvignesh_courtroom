@@ -1,0 +1,23 @@
+# Smithery configuration for Courtroom MCP server
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      profile:
+        type: string
+        enum: ["minimal", "full"]
+        default: "minimal"
+        description: "Tool profile: 'minimal' (3 core tools) or 'full' (all 13 governance tools)."
+  commandFunction: |-
+    (config) => ({
+      command: 'uvx',
+      args: [
+        '--from',
+        'agent-courtroom==0.4.0',
+        'courtroom',
+        'mcp',
+        '--profile',
+        config && config.profile ? config.profile : 'minimal'
+      ]
+    })

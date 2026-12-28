@@ -209,7 +209,7 @@ def run_blind_test_benchmark() -> dict[str, Any]:
     isolation_blocked = _verify_test_file_isolation(task_dirs)
 
     all_passed = (
-        total == 12
+        total == 13
         and leak_tasks == 0
         and contract_preserved == total
         and isolation_blocked

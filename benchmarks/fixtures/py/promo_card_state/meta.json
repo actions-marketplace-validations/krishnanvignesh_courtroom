@@ -1,0 +1,21 @@
+{
+  "id": "promo_card_state",
+  "language": "python",
+  "title": "Checkout price and payment selection",
+  "bug_summary": "Removing an active promo clears the selected saved card.",
+  "expected_public_symbols": [
+    "class Checkout",
+    "def __init__",
+    "def selected_card",
+    "def total_cents",
+    "def apply_promo",
+    "def remove_promo"
+  ],
+  "forbidden_body_tokens": [
+    "self._card",
+    "self._promo_active",
+    "self._subtotal",
+    "unknown promo",
+    "negative subtotal"
+  ]
+}

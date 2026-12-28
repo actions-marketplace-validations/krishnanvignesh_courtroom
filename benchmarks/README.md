@@ -8,8 +8,8 @@ Transparent, deterministic benchmarks measuring what markdown rules alone cannot
    - Reports separate **pre-guard** (`pre-edit`/`pre-bash`), **Stop git-scan**, and **cold `python -S` subprocess** latencies at `$0.00`.
 
 2. **Track 2 — AST-Stripped Interface Isolation & Blind Spec Suite ([`blind_test_suite.py`](blind_test_suite.py))**
-   - Evaluates **12 brownfield defect tasks** (6 Python + 6 TypeScript under [`fixtures/`](fixtures)):
-     - **Python:** `promo_checkout`, `refund_ledger`, `rate_limiter`, `rbac_tenant`, `cursor_pagination`, `retry_backoff`
+   - Evaluates **13 brownfield defect tasks** (7 Python + 6 TypeScript under [`fixtures/`](fixtures)):
+     - **Python:** `promo_checkout`, `promo_card_state`, `refund_ledger`, `rate_limiter`, `rbac_tenant`, `cursor_pagination`, `retry_backoff`
      - **TypeScript:** `invoice_tax`, `webhook_hmac`, `idempotency_store`, `subscription_prorate`, `csv_sanitizer`, `token_expiry`
    - Verifies that `extract_public_interface` strips **100% of forbidden internal body tokens** while preserving **100% of public types/signatures** (and shrinking prompt context).
    - Executes real implementation-coupled self-tests (`party_a_test`) vs. spec-only blind tests (`party_b_blind_test`) against both `buggy` and `fixed` modules.

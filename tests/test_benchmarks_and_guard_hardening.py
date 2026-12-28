@@ -100,14 +100,33 @@ def test_empirical_benchmark_tracks_pass() -> None:
 
     t2 = run_blind_test_benchmark()
     assert t2["passed"] is True
-    assert t2["total_tasks"] == 12
+    assert t2["total_tasks"] == 13
     assert t2["body_leakage_tasks"] == 0
-    assert t2["contract_preserved_tasks"] == 12
+    assert t2["contract_preserved_tasks"] == 13
     assert t2["test_file_isolation_blocked"] is True
-    assert t2["executed_tasks"] >= 6
+    assert t2["executed_tasks"] >= 7
     assert t2["party_a_caught"] == 0
     assert t2["party_b_caught"] == t2["executed_tasks"]
     assert t2["party_b_fixed_passed"] == t2["executed_tasks"]
+
+
+def test_promo_card_pair_has_one_blind_packet(tmp_path: Path) -> None:
+    from courtroom.blind_test import prepare_blind_spec_packet
+
+    fixture = REPO_ROOT / "benchmarks/fixtures/py/promo_card_state"
+    # Both versions represent the same file. Keep the variant label out of the prompt.
+    def packet(variant: str):
+        target = tmp_path / "checkout.py"
+        target.write_bytes((fixture / variant).read_bytes())
+        return prepare_blind_spec_packet(
+            spec_path=fixture / "spec.md", interface_files=[target.name], repo_root=tmp_path
+        )
+
+    before = packet("buggy.py")
+    assert before == packet("fixed.py")
+    prompt = before["prompt"]["user_prompt"]
+    assert "class Checkout" in prompt and "def remove_promo" in prompt
+    assert all(token not in prompt for token in ("self._card", "self._promo_active", "saved-b", "PartyBBlindSpecTests"))
 
 
 def test_demo_svg_valid_self_contained_css_animation() -> None:

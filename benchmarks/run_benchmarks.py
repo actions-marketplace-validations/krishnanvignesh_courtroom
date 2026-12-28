@@ -171,7 +171,7 @@ def _render_markdown(payload: dict[str, Any]) -> str:
             "",
             "## Track 3: Optional Live-LLM A/B Evaluation (`--live`)",
             "",
-            "Runs the same 12 tasks live against a real local Ollama or frontier LLM in **Mode A** (self-grading with full implementation visible) vs **Mode B** (Courtroom blind spec testing with only `extract_public_interface` + `spec.md`). Never simulated — requires real configured credentials or local Ollama:",
+            "Runs the same fixture set live against a real local Ollama or frontier LLM in **Mode A** (self-grading with full implementation visible) vs **Mode B** (Courtroom blind spec testing with only `extract_public_interface` + `spec.md`). Never simulated — requires real configured credentials or local Ollama:",
             "",
             "```bash",
             "# Local Ollama ($0.00)",
